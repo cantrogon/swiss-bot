@@ -1,4 +1,5 @@
 import csv
+from pathlib import Path
 
 def get_txt(file_path: str):
     with open(file_path, "r") as file:
@@ -22,7 +23,10 @@ def write_txt(file_path: str, text: str):
     with open(file_path, "w") as f:
         f.write(text)
 
-        import csv
+def save_csv(filename, rows):
+    with open(filename, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerows(rows)
 
 def get_csv_as_dicts(path, has_header=True, fieldnames=None):
     with open(path, newline="") as f:
@@ -51,5 +55,57 @@ def dicts_to_rows(dicts, fieldnames=None):
     rows = [fieldnames]
     for d in dicts:
         rows.append([d.get(f, "") for f in fieldnames])
+
+    return rows
+
+def create_csv_if_missing(path, headers=None):
+    """
+    Create a CSV file only if it does not already exist.
+
+    Args:
+        path (str | Path): File path for the CSV.
+        headers (list[str] | None): Optional header row to write when creating the file.
+
+    Returns:
+        bool: True if the file was created, False if it already existed.
+    """
+    path = Path(path)
+
+    if path.exists():
+        return False
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        if headers:
+            writer.writerow(headers)
+
+    return True
+
+def parse_number(s: str):
+        s = s.strip()
+        try:
+            return int(s)
+        except ValueError:
+            try:
+                return float(s)
+            except ValueError:
+                return s
+
+def dicts_to_csv_rows(dicts, headers=None):
+    if not dicts:
+        return [headers] if headers else []
+
+    if headers is None:
+        headers = []
+        for d in dicts:
+            for k in d:
+                if k not in headers:
+                    headers.append(k)
+
+    rows = [headers]
+    for d in dicts:
+        rows.append([d.get(h, "") for h in headers])
 
     return rows
