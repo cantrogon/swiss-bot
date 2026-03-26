@@ -9,6 +9,7 @@ def start_round_1():
     print("Random matches set")
     print("Round 1 start!")
     print("(Please reload bot)")
+    print("(Remember to private dashboard creation)")
 
 def start_round_2():
     T.set_round(2)

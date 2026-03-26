@@ -168,7 +168,7 @@ class Tournament:
         return rows
 
     def get_q_from_score(self, score):
-        return round(float(score)*100,1)
+        return round(float(score)*1000-200)
 
     def get_ratio(self, a, b):
         if b == 0:

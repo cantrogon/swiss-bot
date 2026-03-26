@@ -9,22 +9,20 @@ from tournament import Tournament
 # ===== Config =====
 
 TOKEN = get_txt("token-test.txt")
-PLAYERS_PATH = "data/participants.csv"
-STANDINGS_PATH = "data/standings.csv"
-MATCHES_PATH = "data/matches.csv"
-LOG_PATH = "data/log.csv"
-NUM_PLAYERS = len(get_csv(PLAYERS_PATH))
-
-MSG_LIMIT = 2000
-CHUNK_BUDGET = 1900  # leave room for headers/backticks/etc.
 
 T = Tournament()
 PLAYER_NAMES = T.get_players()
 
-# CHANGE THESE
-CHANNEL_ID = 1179217491768123483 
-MESSAGE1_ID = 1486286105556025424 
-MESSAGE2_ID = 1486286107133083719 
+# # CHANGE THESE
+# CHANNEL_ID = 1179217491768123483 
+# MESSAGE1_ID = 1486286105556025424 
+# MESSAGE2_ID = 1486286107133083719
+# CHANNEL_ID = 1486620313302335600
+# MESSAGE1_ID = 1486621439149867110
+# MESSAGE2_ID = 1486621442748448890
+CHANNEL_ID = None
+MESSAGE1_ID = None
+MESSAGE2_ID = None
 
 # ===== Initialisation =====
 
@@ -149,8 +147,8 @@ def print_dashboard(
 ):
     db = {
         "channel_id": channel_id,
-        "message1_id": summary_message_id,
-        "message2_id": detail_message_id,
+        "message1_id": message1_id,
+        "message2_id": message2_id,
         "controls_message_id": controls_message_id,
     }
     print(db)
@@ -258,7 +256,7 @@ class DashboardControls(ui.View):
         await interaction.response.send_modal(UpdateModal())
 
 
-@bot.tree.command(name="dashboard_create")
+@bot.tree.command(name="dashboard_create", description="Please don't touch")
 async def dashboard_create(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True)
 
@@ -279,18 +277,18 @@ async def dashboard_create(interaction: discord.Interaction):
     await interaction.followup.send("Dashboard created.", ephemeral=True)
 
 
-
-@bot.tree.command(name="rawr", description="rawr")
-async def rawr(interaction: discord.Interaction):
-    await interaction.response.send_message("RAWR")
-
-
 @bot.tree.command(name="reload", description="Please don't touch")
 async def reload(interaction: discord.Interaction):
     T.load()
     await update_displays(interaction)
     await interaction.response.send_message("Reloaded data", ephemeral=True)
 
+
+
+
+@bot.tree.command(name="rawr", description="rawr")
+async def rawr(interaction: discord.Interaction):
+    await interaction.response.send_message("RAWR")
 
 
 @bot.event
