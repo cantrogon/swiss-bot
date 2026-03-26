@@ -8,9 +8,7 @@ PLAYERS_PATH = "data/participants.csv"
 STANDINGS_PATH = "data/standings.csv"
 MATCHES_PATH = "data/matches.csv"
 ROUND_PATH = "data/round.txt"
-# LOG_PATH = "data/log.csv"
 BACKUP_PATH = "data/backup/"
-# NUM_PLAYERS = 16
 NUM_PLAYERS = len(get_csv(PLAYERS_PATH))
 
 class Tournament:
@@ -227,31 +225,3 @@ class Tournament:
         data = dicts_to_csv_rows(standings, ['id','name','score'])
         # self.save_csv_backup("standings", data)
         save_csv(STANDINGS_PATH, data)
-
-
-
-
-
-
-
-if __name__ == '__main__':
-    # pass
-
-    T = Tournament()
-    
-    T.set_round(1)
-    T.add_new_matches("random", 1)
-    T.save_matches()
-    
-    # T.set_round(2)
-    # T.add_new_matches_csv("chain", 2)
-    
-    # T.set_round(3)
-    # T.add_new_matches_csv("lp", 3)
-    
-    # update_scores_csv()
-    # print(get_scores())
-    # rows = show_standings()
-    # for r in rows:
-    #     print(r)
-

@@ -3,7 +3,6 @@ import discord
 from discord.ext import commands
 from discord import ui
 from discord import app_commands
-# from csv_txn import csv_edit, csv_dict_edit
 from utils import get_txt, get_csv, add_csv, get_csv_as_dicts, dicts_to_rows, create_csv_if_missing
 from tournament import Tournament
 
@@ -21,17 +20,6 @@ CHUNK_BUDGET = 1900  # leave room for headers/backticks/etc.
 
 T = Tournament()
 PLAYER_NAMES = T.get_players()
-
-
-# def load_dashboards():
-#     return {
-#         'record_id': 'main', 
-#         'channel_id': 1179217491768123483, 
-#         'summary_message_id': 1486286105556025424, 
-#         'detail_message_id': 1486286107133083719, 
-#         'controls_message_id': 1486286108441706548
-#     }
-
 
 # CHANGE THESE
 CHANNEL_ID = 1179217491768123483 
@@ -312,7 +300,6 @@ async def on_ready():
     #     print(f"Synced {len(synced)} app commands")
     # except Exception as exc:
     #     print(f"Command sync failed: {exc}")
-
     print(f"Logged in as {bot.user} ({bot.user.id})")
 
 
