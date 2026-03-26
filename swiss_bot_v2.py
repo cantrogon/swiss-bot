@@ -3,7 +3,7 @@ import discord
 from discord.ext import commands
 from discord import ui
 from discord import app_commands
-from csv_txn import csv_edit, csv_dict_edit
+# from csv_txn import csv_edit, csv_dict_edit
 from utils import get_txt, get_csv, add_csv, get_csv_as_dicts, dicts_to_rows, create_csv_if_missing
 from tournament import Tournament
 
@@ -20,6 +20,7 @@ MSG_LIMIT = 2000
 CHUNK_BUDGET = 1900  # leave room for headers/backticks/etc.
 
 T = Tournament()
+PLAYER_NAMES = T.get_players()
 
 
 # def load_dashboards():
@@ -31,6 +32,8 @@ T = Tournament()
 #         'controls_message_id': 1486286108441706548
 #     }
 
+
+# CHANGE THESE
 CHANNEL_ID = 1179217491768123483 
 MESSAGE1_ID = 1486286105556025424 
 MESSAGE2_ID = 1486286107133083719 
@@ -44,15 +47,8 @@ class Bot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self) -> None:
-        # Re-register persistent view after restart
-        # db = load_dashboards()
-        print("SETUP HOOK'D")
-        # print(db)
-        self.add_view(
-            DashboardControls()
-            # message_id=db["controls_message_id"],
-        )
-
+        print("setup hook'd")
+        self.add_view(DashboardControls()) # Re-register persistent view after restart
         await self.tree.sync()
 
 
@@ -62,7 +58,12 @@ bot = Bot()
 # ===== Helpers =====
 
 
-def format_table_pretty(rows: list[list[str]], has_header: bool = False) -> str:
+def format_table_pretty(
+    rows: list[list[str]], 
+    has_header: bool = False, 
+    insert_separators: list[int] = [],
+    insert_rows: list[tuple] = [],
+) -> str:
     """Format CSV rows as a nice aligned table in a code block."""
     if not rows:
         return "```(empty CSV)```"
@@ -77,13 +78,20 @@ def format_table_pretty(rows: list[list[str]], has_header: bool = False) -> str:
     def fmt_row(r):
         return " | ".join(str(c).ljust(col_widths[i]) for i, c in enumerate(r))
 
-    body_rows = norm[1:] if has_header else norm
-    body = [fmt_row(r) for r in body_rows]
+    sep = "-+-".join("-" * w for w in col_widths)
+
+    rows_formatted = [fmt_row(r) for r in norm]
+    for i in sorted(insert_separators, reverse=True):
+        rows_formatted.insert(i, sep)
+    for i, val in sorted(insert_rows, key=lambda x: x[0], reverse=True):
+        if val == "SEPARATOR": # hacky
+            rows_formatted.insert(i, sep)
+        else:
+            rows_formatted.insert(i, val)
     if has_header:
-        header = fmt_row(norm[0])
-        sep = "-+-".join("-" * w for w in col_widths)
-        body = [header, sep] + body
-    table = "\n".join(body)
+        rows_formatted.insert(1, sep)
+
+    table = "\n".join(rows_formatted)
 
     return f"```\n{table}\n```"
 
@@ -98,34 +106,11 @@ async def update_message(interaction, content, channel_id, message_id):
 
 
 
-# ===== Dummy =====
-
-
-RECORDS = {
-    "type": "alpha", "amount_1": 10.0, "amount_2": 20.0
-}
-
-def render_summary(record: dict) -> str:
-    return (
-        "## Standings\n"
-        f"Type: `{record['type']}`\n"
-        f"Amount 1: `{record['amount_1']}`\n"
-        f"Amount 2: `{record['amount_2']}`"
-    )
-
-
-def render_detail(record: dict) -> str:
-    total = record["amount_1"] + record["amount_2"]
-    return (
-        "## Matches\n"
-        f"Current type: `{record['type']}`\n"
-        f"Total: `{total}`"
-    )
+# ===== Misc =====
 
 async def update_backend(player1: str, player2: str, wins1: float, wins2: float) -> None:
     match_found = T.update_matches(player1, player2, wins1, wins2)
     if match_found:
-        T.update_standings()
         T.save_matches()
         T.save_standings()
         print("UPDATE:", player1, player2, wins1, wins2)
@@ -133,15 +118,37 @@ async def update_backend(player1: str, player2: str, wins1: float, wins2: float)
     else:
         return False
 
-PLAYER_NAMES = T.get_players()
+def sort_and_group_starts(data):
+    data_sorted = sorted(data, key=lambda x: x[0])
+
+    start_indexes = []
+    prev_n = None
+
+    for i, row in enumerate(data_sorted):
+        n = row[0]
+        if n != prev_n:
+            start_indexes.append((i, n))
+            prev_n = n
+
+    data_no_first = [d[1:] for d in data_sorted]
+    return data_no_first, start_indexes
 
 def get_text_matches():
     data = T.get_display_matches()
-    return format_table_pretty(data, has_header=False)
+    data_no_id, start_indexes = sort_and_group_starts(data)
+    inserts = []
+    for i, round_id in start_indexes:
+        inserts.append((i, "SEPARATOR"))
+        inserts.append((i, f"Round {round_id}"))
+        inserts.append((i, "SEPARATOR"))
+
+    table = format_table_pretty(data_no_id, insert_rows=inserts)
+    return "# Matches\n" + table
 
 def get_text_standings():
     data = T.get_display_standings()
-    return format_table_pretty(data, has_header=True)
+    table = format_table_pretty(data, has_header=True)
+    return "# Standings\n" + table
 
 
 # ===== Bot Stuff =====
@@ -162,23 +169,27 @@ def print_dashboard(
 
 
 class UpdateModal(ui.Modal, title="Enter results"):
-    options = [discord.SelectOption(label=name, value=name) for name in PLAYER_NAMES]
-    
+    player_options = [discord.SelectOption(label=name, value=name) for name in PLAYER_NAMES]
+    number_options = [discord.SelectOption(label=name, value=name) for name in range(4)]
+    number_options[0].default = True
+
     player1_field = ui.Label(
         text="Player 1",
         component=ui.Select(
             placeholder="Choose a player",
-            options=options,
+            options=player_options,
             required=True,
         ),
     )
 
     wins1_field = ui.Label(
-        text="Player 1 score",
-        component=ui.TextInput(
-            placeholder="Enter a number (draws are worth 0.5)",
+        text="Player 1 wins",
+        # component=ui.TextInput(
+        component=ui.Select(
+            placeholder="Enter a number",
             required=True,
-            style=discord.TextStyle.short,
+            options=number_options,
+            # style=discord.TextStyle.short,
         ),
     )
 
@@ -186,44 +197,64 @@ class UpdateModal(ui.Modal, title="Enter results"):
         text="Player 2",
         component=ui.Select(
             placeholder="Choose a player",
-            options=options,
+            options=player_options,
             required=True,
         ),
     )
 
     wins2_field = ui.Label(
-        text="Player 2 score",
-        component=ui.TextInput(
-            placeholder="Enter a number (draws are worth 0.5)",
+        text="Player 2 wins",
+        component=ui.Select(
+            placeholder="Enter a number",
             required=True,
-            style=discord.TextStyle.short,
+            options=number_options,
         ),
     )
+
+    draws_field = ui.Label(
+        text="Draws",
+        component=ui.Select(
+            placeholder="Enter a number",
+            required=True,
+            options=number_options,
+        ),
+    )
+
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         player1 = self.player1_field.component.values[0]
         player2 = self.player2_field.component.values[0]
+        wins1 = float(self.wins1_field.component.values[0])
+        wins2 = float(self.wins2_field.component.values[0])
+        draws = float(self.draws_field.component.values[0])
+        wins1 += draws * 0.5
+        wins2 += draws * 0.5
 
-        try:
-            wins1 = float(self.wins1_field.component.value)
-            wins2 = float(self.wins2_field.component.value)
-        except ValueError:
-            await interaction.response.send_message("Amounts must be valid numbers.", ephemeral=True)
-            return
+        # try:
+        #     wins1 = float(self.wins1_field.component.value)
+        #     wins2 = float(self.wins2_field.component.value)
+        # except ValueError:
+        #     await interaction.response.send_message("Amounts must be valid numbers.", ephemeral=True)
+        #     return
 
         await interaction.response.defer(ephemeral=True)
 
         match_found = await update_backend(player1, player2, wins1, wins2)
 
         if match_found:
-            await update_displays(interaction, player1, player2, wins1, wins2)
-            await interaction.followup.send(f"Recorded: {player1} went {wins1}-{wins2} against {player2}", ephemeral=True)
+            await update_displays(interaction)
+            await interaction.followup.send(f"Recorded: {player1} went {int_if_whole(wins1)}-{int_if_whole(wins2)} against {player2}", ephemeral=True)
         else:
             await interaction.followup.send(f"Error: Match not found for {player1} vs {player2}", ephemeral=True)
 
-async def update_displays(interaction, player1, player2, wins1, wins2):
+async def update_displays(interaction):
     await update_message(interaction, get_text_standings(), CHANNEL_ID, MESSAGE1_ID)
     await update_message(interaction, get_text_matches(), CHANNEL_ID, MESSAGE2_ID)
+
+def int_if_whole(x):
+    if isinstance(x, float) and x.is_integer():
+        return int(x)
+    return x
 
 
 class DashboardControls(ui.View):
@@ -264,6 +295,13 @@ async def dashboard_create(interaction: discord.Interaction):
 @bot.tree.command(name="rawr", description="rawr")
 async def rawr(interaction: discord.Interaction):
     await interaction.response.send_message("RAWR")
+
+
+@bot.tree.command(name="reload", description="Please don't touch")
+async def reload(interaction: discord.Interaction):
+    T.load()
+    await update_displays(interaction)
+    await interaction.response.send_message("Reloaded data", ephemeral=True)
 
 
 

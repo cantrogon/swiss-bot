@@ -1,4 +1,4 @@
-from csv_txn import csv_edit, csv_dict_edit
+# from csv_txn import csv_edit, csv_dict_edit
 from utils import get_txt, get_csv, add_csv, save_csv, write_txt, get_csv_as_dicts, create_csv_if_missing, parse_number, dicts_to_csv_rows
 from score_calculation import calculate_scores, get_matrix_from_matches
 from pairings import get_pairings_random, get_pairings_chain, get_pairings_lp
@@ -18,6 +18,9 @@ class Tournament:
     # === Initial ===
 
     def __init__(self):
+        self.load()
+
+    def load(self):
         self.ensure_csv()
         self.matches = self.get_matches_from_csv()
         self.players = self.get_players_from_csv()
@@ -42,6 +45,7 @@ class Tournament:
         return [p[0] for p in get_csv(PLAYERS_PATH)]
 
 
+
     # === Matches ===
 
     def add_empty_matches(self, new_matches: list, round: int = -1):
@@ -56,8 +60,8 @@ class Tournament:
                 "round_id": round,
                 "p1_id": id1,
                 "p2_id": id2,
-                "p1_wins": 0,
-                "p2_wins": 0,
+                "p1_wins": "*",
+                "p2_wins": "*",
             }
             self.matches.append(new_row)
             current_match_id += 1
@@ -69,7 +73,8 @@ class Tournament:
     def get_matches(self):
         new_data = []
         for d in self.matches:
-            new_data.append([d["p1_id"],d["p2_id"],d["p1_wins"],d["p2_wins"]])
+            if isinstance(d["p1_wins"], (int, float)) and  isinstance(d["p2_wins"], (int, float)):
+                new_data.append([d["p1_id"],d["p2_id"],d["p1_wins"],d["p2_wins"]])
         return new_data
 
     def get_win_matrix(self):
@@ -131,11 +136,16 @@ class Tournament:
 
     # === Display ===
 
+    def int_if_whole(self, x):
+        if isinstance(x, float) and x.is_integer():
+            return int(x)
+        return x
+
     def get_display_matches(self):
         data = [[
             m["round_id"],
             self.get_player_from_id(m["p1_id"]),
-            f'{m["p1_wins"]}-{m["p2_wins"]}',
+            f'{self.int_if_whole(m["p1_wins"])}-{self.int_if_whole(m["p2_wins"])}',
             self.get_player_from_id(m["p2_id"]),
         ] for m in self.matches]
         return data
@@ -144,15 +154,30 @@ class Tournament:
         standings = self.get_standings()
         wld = self.get_wld()
 
-        header = ['name','W','L','D','Q']
-        data = [[s['name'],w,l,d,self.get_q_from_score(s['score'])] for s,(w,l,d) in zip(standings,wld)]
-        data = sorted(data, key=lambda x: (x[1], x[-1]), reverse=True) # wins, then quality
-        rows = [header] + data
+        header = ['#','name','W','L','D','Q']
+        data = [
+            [s['name'],
+            w,l,d,
+            self.get_q_from_score(s['score'])
+        ] for s,(w,l,d) in zip(standings,wld)]
+
+        # win ratio > wins > less losses > win quality
+        data = sorted(data, key=lambda x: (self.get_ratio(x[1], x[2]), x[1], -x[2], x[-1]), reverse=True) 
+        data_with_rank = [[i+1] + d for i, d in enumerate(data)]
+
+        rows = [header] + data_with_rank
 
         return rows
 
     def get_q_from_score(self, score):
         return round(float(score)*100,1)
+
+    def get_ratio(self, a, b):
+        if b == 0:
+            if a == 0:
+                return 0
+            return float("inf")
+        return a / b
 
     def get_wld(self):
         matches = self.get_matches()
