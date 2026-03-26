@@ -8,7 +8,7 @@ PLAYERS_PATH = "data/participants.csv"
 STANDINGS_PATH = "data/standings.csv"
 MATCHES_PATH = "data/matches.csv"
 ROUND_PATH = "data/round.txt"
-LOG_PATH = "data/log.csv"
+# LOG_PATH = "data/log.csv"
 BACKUP_PATH = "data/backup/"
 # NUM_PLAYERS = 16
 NUM_PLAYERS = len(get_csv(PLAYERS_PATH))
@@ -20,24 +20,23 @@ class Tournament:
     def __init__(self):
         self.ensure_csv()
         self.matches = self.get_matches_from_csv()
-        self.standings = self.get_standings_from_csv()
         self.players = self.get_players_from_csv()
 
     def ensure_csv(self):
         create_csv_if_missing(STANDINGS_PATH, ['id','name','score'])
         create_csv_if_missing(MATCHES_PATH, ['match_id','round_id','p1_id','p2_id','p1_wins','p2_wins'])
-        create_csv_if_missing(LOG_PATH, [])
+        # create_csv_if_missing(LOG_PATH, [])
 
     def get_matches_from_csv(self):
         data = get_csv_as_dicts(MATCHES_PATH)
         return [{k: parse_number(v) for k,v in d.items()} for d in data]
 
-    def get_standings_from_csv(self):
-        data = get_csv_as_dicts(STANDINGS_PATH)
-        for d in data:
-            d["id"] = int(d["id"])
-            d["score"] = float(d["score"])
-        return data
+    # def get_standings_from_csv(self):
+    #     data = get_csv_as_dicts(STANDINGS_PATH)
+    #     for d in data:
+    #         d["id"] = int(d["id"])
+    #         d["score"] = float(d["score"])
+    #     return data
 
     def get_players_from_csv(self):
         return [p[0] for p in get_csv(PLAYERS_PATH)]
@@ -101,11 +100,12 @@ class Tournament:
         # print(scores)
         return scores
 
-    def update_standings(self):
+    def get_standings(self):
         scores = self.get_scores()
-        if len(self.standings) != len(scores):
-            print(f"Warning: Scores length ({len(scores)}) does not equal standings length ({len(self.standings)}).")
-        self.standings = [{"id":i, "name": self.get_player_from_id(i), "score": score} for i, score in enumerate(scores)]
+        # if len(self.standings) != len(scores):
+            # print(f"Warning: Scores length ({len(scores)}) does not equal standings length ({len(self.standings)}).")
+        standings = [{"id":i, "name": self.get_player_from_id(i), "score": score} for i, score in enumerate(scores)]
+        return standings
 
 
     # === Rounds ===
@@ -141,11 +141,11 @@ class Tournament:
         return data
 
     def get_display_standings(self):
-        self.update_standings()
+        standings = self.get_standings()
         wld = self.get_wld()
 
         header = ['name','W','L','D','Q']
-        data = [[s['name'],w,l,d,self.get_q_from_score(s['score'])] for s,(w,l,d) in zip(self.standings,wld)]
+        data = [[s['name'],w,l,d,self.get_q_from_score(s['score'])] for s,(w,l,d) in zip(standings,wld)]
         data = sorted(data, key=lambda x: (x[1], x[-1]), reverse=True) # wins, then quality
         rows = [header] + data
 
@@ -198,8 +198,9 @@ class Tournament:
         save_csv(MATCHES_PATH, data)
 
     def save_standings(self):
-        data = dicts_to_csv_rows(self.standings, ['id','name','score'])
-        self.save_csv_backup("standings", data)
+        standings = self.get_standings()
+        data = dicts_to_csv_rows(standings, ['id','name','score'])
+        # self.save_csv_backup("standings", data)
         save_csv(STANDINGS_PATH, data)
 
 
