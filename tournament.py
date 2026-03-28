@@ -202,6 +202,10 @@ class Tournament:
                 m["p1_wins"] = wins1
                 m["p2_wins"] = wins2
                 return True
+            if m["round_id"] == round_id and m["p1_id"] == self.get_id_from_player(player2) and m["p2_id"] == self.get_id_from_player(player1):
+                m["p1_wins"] = wins2
+                m["p2_wins"] = wins1
+                return True
         print(f"Warning: No match found in Round {round_id} for {player1} vs {player2}.")
         return False
 
