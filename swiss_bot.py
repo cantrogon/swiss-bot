@@ -3,26 +3,17 @@ import discord
 from discord.ext import commands
 from discord import ui
 from discord import app_commands
-from utils import get_txt, get_csv, add_csv, get_csv_as_dicts, dicts_to_rows, create_csv_if_missing
+from utils import get_txt, get_csv, add_csv, get_csv_as_dicts, dicts_to_rows, create_csv_if_missing, save_json, load_json
 from tournament import Tournament
 
 # ===== Config =====
 
-TOKEN = get_txt("token-test.txt")
+TOKEN = get_txt("token.txt")
+DASHBOARD_DATA_PATH = "data/dashboard.json"
 
 T = Tournament()
 PLAYER_NAMES = T.get_players()
 
-# # CHANGE THESE
-# CHANNEL_ID = 1179217491768123483 
-# MESSAGE1_ID = 1486286105556025424 
-# MESSAGE2_ID = 1486286107133083719
-# CHANNEL_ID = 1486620313302335600
-# MESSAGE1_ID = 1486621439149867110
-# MESSAGE2_ID = 1486621442748448890
-CHANNEL_ID = None
-MESSAGE1_ID = None
-MESSAGE2_ID = None
 
 # ===== Initialisation =====
 
@@ -151,6 +142,7 @@ def print_dashboard(
         "message2_id": message2_id,
         "controls_message_id": controls_message_id,
     }
+    save_json(db, DASHBOARD_DATA_PATH)
     print(db)
 
 
@@ -234,8 +226,9 @@ class UpdateModal(ui.Modal, title="Enter results"):
             await interaction.followup.send(f"Error: Match not found for {player1} vs {player2}", ephemeral=True)
 
 async def update_displays(interaction):
-    await update_message(interaction, get_text_standings(), CHANNEL_ID, MESSAGE1_ID)
-    await update_message(interaction, get_text_matches(), CHANNEL_ID, MESSAGE2_ID)
+    d_data = load_json(DASHBOARD_DATA_PATH)
+    await update_message(interaction, get_text_standings(), d_data["channel_id"], d_data["message1_id"])
+    await update_message(interaction, get_text_matches(), d_data["channel_id"], d_data["message2_id"])
 
 def int_if_whole(x):
     if isinstance(x, float) and x.is_integer():
@@ -256,7 +249,7 @@ class DashboardControls(ui.View):
         await interaction.response.send_modal(UpdateModal())
 
 
-@bot.tree.command(name="dashboard_create", description="Please don't touch")
+# @bot.tree.command(name="dashboard_create", description="Please don't touch")
 async def dashboard_create(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True)
 
@@ -283,6 +276,10 @@ async def reload(interaction: discord.Interaction):
     await update_displays(interaction)
     await interaction.response.send_message("Reloaded data", ephemeral=True)
 
+
+@bot.tree.command(name="test", description="Please don't touch")
+async def test(interaction: discord.Interaction):
+    print("test")
 
 
 

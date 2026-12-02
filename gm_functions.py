@@ -29,11 +29,27 @@ def start_round_3():
     print("(Please reload bot)")
 
 
+import random
+def quick_random_pairs(list1, list2):
+    a = list1.copy()
+    b = list2.copy()
 
+    random.shuffle(a)
+    random.shuffle(b)
+
+    pair_count = min(len(a), len(b))
+
+    pairs = list(zip(a[:pair_count], b[:pair_count]))
+
+    leftover1 = a[pair_count:]
+    leftover2 = b[pair_count:]
+
+    return pairs, leftover1, leftover2
 
 
 if __name__ == '__main__':
     pass
+    # print(quick_random_pairs([1,3,4,7],[0,2,5,6,8,10]))
     # start_round_1()
     # start_round_2()
     # start_round_3()

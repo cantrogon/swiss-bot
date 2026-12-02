@@ -1,4 +1,5 @@
 import csv
+import json
 from pathlib import Path
 
 def get_txt(file_path: str):
@@ -109,3 +110,12 @@ def dicts_to_csv_rows(dicts, headers=None):
         rows.append([d.get(h, "") for h in headers])
 
     return rows
+
+def save_json(data, filename):
+    with open(filename, "w") as file:
+        json.dump(data, file, indent=4)
+
+
+def load_json(filename):
+    with open(filename, "r") as file:
+        return json.load(file)
